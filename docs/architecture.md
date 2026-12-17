@@ -32,11 +32,17 @@ Record your plan here before editing code.
 
 - Presentation tier decision:
 - Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Data tier decision: First one to implement - Data tier first — Define Mongoose models for User, Team, and Activity schemas before API routes can reference them.
+- Activity tracking approach: Second to implement - Activity tracking — Implement GET/POST /api/activities with validation (user/team ID checking, 4xx error handling).
+- Team management approach: Third to implement - Implement GET/POST /api/teams with name validation (reject missing names with 400).
+- Leaderboard approach: Fourth to implement - Implement GET /api/leaderboard aggregating activity points per team, ordered descending.
+- Workout suggestions approach: Fifth to implement - Workout suggestions — Implement GET /api/workouts/suggestions/:userEmail with pattern matching and 4xx for unmatched emails
+- Frontend Integration - Sixth to implement - Build React components consuming the finalized API once backend is complete
+- Key constraints to maintain:
+ - No authentication (follow-up challenge)
+ - Keep responsibilities separated: presentation, logic, data
+ - Always return deliberate 4xx errors (never 500 from validation failures like bad IDs)
+ - Port assignments are fixed (MongoDB 27017, Express 8000, Vite 5173)
 
 ## Test plan
 
