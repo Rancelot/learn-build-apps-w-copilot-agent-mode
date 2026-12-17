@@ -80,14 +80,52 @@ export async function createTeam(input: unknown) {
     throw error;
   }
 
+  if (members !== undefined && !Array.isArray(members)) {
+    const error = Object.assign(new Error('Members must be an array'), { status: 400 });
+    throw error;
+  }
+
+  const memberIds = Array.isArray(members) ? (members as string[]) : [];
+
+  if (memberIds.length > 0) {
+    for (const memberId of memberIds) {
+      if (!mongoose.Types.ObjectId.isValid(memberId)) {
+        const error = Object.assign(new Error('Invalid member ID format'), { status: 400 });
+        throw error;
+      }
+
+      const memberUser = await User.findById(memberId);
+      if (!memberUser) {
+        const error = Object.assign(new Error(`User ${memberId} not found`), { status: 404 });
+        throw error;
+      }
+    }
+  }
+
   try {
     const team = await Team.create({
       name,
       mascot: mascot || '',
-      members: Array.isArray(members) ? members : [],
+      members: memberIds,
     });
 
-    return team.toObject();
+    if (memberIds.length > 0) {
+      for (const memberId of memberIds) {
+        const memberUser = await User.findById(memberId);
+        if (memberUser && memberUser.team && memberUser.team.toString() !== team._id.toString()) {
+          await Team.findByIdAndUpdate(memberUser.team, {
+            $pull: { members: memberId },
+          });
+        }
+
+        await User.findByIdAndUpdate(memberId, {
+          team: team._id,
+        });
+      }
+    }
+
+    const freshTeam = await Team.findById(team._id);
+    return freshTeam?.toObject() || team.toObject();
   } catch (err) {
     if (err instanceof mongoose.Error.ValidationError) {
       const error = Object.assign(new Error('Validation error'), { status: 400 });
@@ -153,8 +191,12 @@ export async function suggestWorkouts(userEmail: string) {
   const workouts = await Workout.find({ focus: suggestFocus }).lean();
 
   if (workouts.length === 0) {
-    const allWorkouts = await Workout.find().lean();
-    return allWorkouts.slice(0, 1).map((w) => ({
+    const goalBasedWorkouts = await Workout.find({ focus: user.fitnessGoal }).lean();
+    if (goalBasedWorkouts.length === 0) {
+      return [];
+    }
+
+    return goalBasedWorkouts.slice(0, 1).map((w) => ({
       ...w,
       reason: `Based on your ${user.fitnessGoal} goal`,
     }));
